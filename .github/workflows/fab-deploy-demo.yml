@@ -1,0 +1,81 @@
+name: 5 - Deploy with fab deploy
+
+#Sets the trigger to manual
+on:
+  workflow_dispatch:
+
+jobs:
+
+  # Job to deploy to Test via fabric-cicd
+  'Deploy_to_Test':
+    # I use a GitHub-Hosted runner here, you can opt to use a self-hosted one instead
+    runs-on: windows-latest
+
+        # Steps represent a sequence of tasks that will be executed as part of the job
+    steps:
+
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - uses: actions/checkout@v4.2.2
+
+      # Use specific version of Python
+      - name: Setup Python
+        uses: actions/setup-python@v5.5.0
+        with:
+          # Version range or exact version of Python or PyPy to use, using SemVer's version range syntax. Reads from .python-version if unset.
+          python-version: 3.12
+
+      # Install necessary libraries
+      - name: Install necessary python libraries
+        run: |
+            python -m pip install --upgrade pip
+            pip install ms-fabric-cli
+
+      # Authenticate as Service Principal for Fabric-CLI
+      - name: Authenticate as Service Principal for Fabric-CLI
+        run: |
+            # Setting plain-test fallback which is recommended for CI/CD on GitHub runners 
+            fab config set encryption_fallback_enabled true
+            fab auth login -u ${{secrets.AZURE_CLIENT_ID}} -p ${{secrets.AZURE_CLIENT_SECRET}} --tenant ${{secrets.AZURE_TENANT_ID}} 
+
+      # Authenticate as Service Principal for Fabric-CLI
+      - name: Deploy workspace items with Fabric CLI
+        run: |
+            fab deploy --config ".\workspace\config.yml" --target_env "Test" -f     
+
+  # Job to deploy to Prod via fabric-cicd
+  'Deploy_to_Prod':
+    # Set the dependency for the Test deployment
+    needs: Deploy_to_Test
+    # I use a GitHub-Hosted runner here, you can opt to use a self-hosted one instead
+    runs-on: windows-latest
+
+      # Steps represent a sequence of tasks that will be executed as part of the job
+    steps:
+
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - uses: actions/checkout@v4.2.2
+
+      # Use specific version of Python
+      - name: Setup Python
+        uses: actions/setup-python@v5.5.0
+        with:
+          # Version range or exact version of Python or PyPy to use, using SemVer's version range syntax. Reads from .python-version if unset.
+          python-version: 3.12
+
+      # Install necessary libraries
+      - name: Install necessary python libraries
+        run: |
+            python -m pip install --upgrade pip
+            pip install ms-fabric-cli
+
+      # Authenticate as Service Principal for Fabric-CLI
+      - name: Authenticate as Service Principal for Fabric-CLI
+        run: |
+            # Setting plain-test fallback which is recommended for CI/CD on GitHub runners 
+            fab config set encryption_fallback_enabled true
+            fab auth login -u ${{secrets.AZURE_CLIENT_ID}} -p ${{secrets.AZURE_CLIENT_SECRET}} --tenant ${{secrets.AZURE_TENANT_ID}} 
+
+      # Authenticate as Service Principal for Fabric-CLI
+      - name: Deploy workspace items with Fabric CLI
+        run: |
+            fab deploy --config ".\workspace\config.yml" --target_env "Prod" -f         
